@@ -265,31 +265,32 @@ function sendReminder() {
 }
 
 function reminderText_(open, today) {
-  const MAX_LINES = 25;
+  const MAX_ITEMS = 25;
   const late = t => t.origin_date && t.origin_date < today
     ? Math.round((new Date(today + 'T00:00:00Z') - new Date(t.origin_date + 'T00:00:00Z')) / 864e5) : 0;
-  const line = t => {
-    const d = late(t);
-    const text = t.content.length > 120 ? t.content.slice(0, 120) + '…' : t.content;
-    return (d >= RED_AFTER ? '🟥 ' : d ? '🟨 ' : '• ') + htmlEsc_(text) + (d ? ' <i>(tồn ' + d + ' ngày)</i>' : '');
-  };
   const pinned = open.filter(t => late(t) >= PIN_AFTER);
   const rest = open.filter(t => late(t) < PIN_AFTER).sort((a, b) => late(b) - late(a)); // task tồn lên trước
-  const out = ['<b>⏰ ' + DOW_VI[dow_(today)] + ', ' + today.slice(8, 10) + '/' + today.slice(5, 7) + ' — còn ' + open.length + ' task chưa xong</b>'];
-  let shown = 0;
+  const out = [
+    '<b>⏰ ' + DOW_VI[dow_(today)] + ', ' + today.slice(8, 10) + '/' + today.slice(5, 7) + '</b>',
+    'Còn <b>' + open.length + '</b> task chưa xong'
+  ];
+  let n = 0;
+  // Mỗi task: "số. nội dung", dòng dưới ghi số ngày tồn; các task cách nhau 1 dòng trống
   const section = (title, list) => {
-    const take = list.slice(0, MAX_LINES - shown);
+    const take = list.slice(0, MAX_ITEMS - n);
     if (!take.length) return;
-    out.push('');
-    if (title) out.push('<b>' + title + '</b>');
-    take.forEach(t => out.push(line(t)));
-    shown += take.length;
+    out.push('', '<b>' + title + '</b>');
+    take.forEach(t => {
+      const d = late(t);
+      const text = t.content.length > 120 ? t.content.slice(0, 120) + '…' : t.content;
+      out.push('', '<b>' + (++n) + '.</b> ' + htmlEsc_(text));
+      if (d) out.push('      ' + (d >= RED_AFTER ? '🟥' : '🟨') + ' <i>tồn ' + d + ' ngày</i>');
+    });
   };
-  section('📌 Phải làm trước', pinned);
-  section(pinned.length ? 'Còn lại' : '', rest);
-  if (open.length > shown) out.push('… và ' + (open.length - shown) + ' task nữa');
-  const url = APP_URL;
-  if (url) out.push('', '<a href="' + url + '">👉 Mở app</a>');
+  section('📌 PHẢI LÀM TRƯỚC', pinned);
+  section('📝 VIỆC HÔM NAY', rest);
+  if (open.length > n) out.push('', '… và ' + (open.length - n) + ' task nữa');
+  if (APP_URL) out.push('', '<a href="' + APP_URL + '">👉 Mở app</a>');
   return out.join('\n');
 }
 

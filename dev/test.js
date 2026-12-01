@@ -155,10 +155,10 @@ t('Telegram: sendReminder tự dời tồn, mục "Phải làm trước" lên đ
   const msg = g.__tg.calls[0].payload;
   assert.equal(msg.parse_mode, 'HTML');
   const text = msg.text;
-  assert.ok(text.indexOf('📌 Phải làm trước') < text.indexOf('🟥 Tồn lâu'), text);
-  assert.ok(text.includes('🟥 Tồn lâu &lt;b&gt;&amp;&lt;/b&gt; <i>(tồn 4 ngày)</i>'), text);
-  assert.ok(text.indexOf('Tồn lâu') < text.indexOf('Còn lại'), text);
-  assert.ok(text.includes('🟥 Quá hạn <i>(tồn 2 ngày)</i>'), text);
+  assert.ok(text.includes('<b>📌 PHẢI LÀM TRƯỚC</b>\n\n<b>1.</b> Tồn lâu &lt;b&gt;&amp;&lt;/b&gt;\n      🟥 <i>tồn 4 ngày</i>'), text);
+  assert.ok(text.indexOf('Tồn lâu') < text.indexOf('📝 VIỆC HÔM NAY'), text);
+  assert.ok(text.includes('<b>2.</b> Quá hạn\n      🟥 <i>tồn 2 ngày</i>'), text);
+  assert.ok(/\n\n<b>3\.<\/b> a\n\n<b>4\.<\/b> b/.test(text), text); // đánh số liên tục, cách 1 dòng trống
   assert.ok(text.includes('<a href="https://lamtran-dotcom.github.io/viec-hang-ngay/">👉 Mở app</a>'), text);
   assert.equal(call('getDay', TODAY).tasks.find(x => x.id === id(30)).date, TODAY); // đã tự dời
 });
