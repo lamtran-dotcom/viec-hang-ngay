@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Việc">
+  <title>Việc hằng ngày</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app" data-tab="chat">
+    <main class="panes">
+      <!-- Cột 1: Lịch tháng -->
+      <section class="pane cal-pane" aria-label="Lịch">
+        <div class="cal-head">
+          <button class="icon-btn" id="calPrev" aria-label="Tháng trước">‹</button>
+          <h2 id="calTitle"></h2>
+          <button class="icon-btn" id="calNext" aria-label="Tháng sau">›</button>
+        </div>
+        <div class="cal-dow"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend"><span><b class="dot-open"></b>Còn task</span><span><b class="dot-note"></b>Có ghi chú</span></div>
+        <div class="cal-day" id="calDay"></div>
+      </section>
+
+      <!-- Cột 2: Chat task của ngày đang chọn -->
+      <section class="pane day-pane" aria-label="Task trong ngày">
+        <header class="day-head">
+          <button class="icon-btn" id="prevDay" aria-label="Ngày trước (←)">‹</button>
+          <button class="day-title" id="dayTitle" title="Về hôm nay (t)">
+            <span id="dayLabel">Đang tải…</span>
+            <small id="daySub"></small>
+          </button>
+          <button class="icon-btn" id="nextDay" aria-label="Ngày sau (→)">›</button>
+        </header>
+        <div class="sync-bar" id="syncBar" hidden></div>
+        <div class="pinned" id="pinned" hidden></div>
+        <div class="list" id="list" aria-live="polite"></div>
+        <form class="composer" id="composer" autocomplete="off">
+          <textarea id="input" rows="1" maxlength="20000" enterkeyhint="send"
+            placeholder="Ghi task… (@mai, @t2, @25/12)" aria-label="Nhập task"></textarea>
+          <button class="send" id="sendBtn" type="submit" aria-label="Gửi">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- Cột 3: Ghi chú + thống kê -->
+      <section class="pane side-pane" aria-label="Ghi chú và thống kê">
+        <div class="side-head">
+          <h3 id="noteTitle">Ghi chú</h3>
+          <button class="note-status" id="noteStatus" type="button"></button>
+        </div>
+        <textarea class="note" id="note" placeholder="Ghi chú / plan cho ngày này… (tự lưu)"></textarea>
+        <h3>Thống kê</h3>
+        <div id="stats"></div>
+        <button class="link-btn" id="cfgBtn" type="button">⚙︎ Kết nối Google Sheet</button>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Chuyển màn hình">
+      <button data-go="chat">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2zm2 4v2h12V8zm0 4v2h8v-2z" transform="translate(-1 -1)"/></svg>
+        Chat
+      </button>
+      <button data-go="cal">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zM5 9h14v11H5zm2 2v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2z"/></svg>
+        Lịch
+      </button>
+    </nav>
+  </div>
+
+  <div class="sheet-wrap" id="sheetWrap" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
