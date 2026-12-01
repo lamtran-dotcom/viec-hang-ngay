@@ -223,7 +223,7 @@ const REMIND_TIMES = ['09:00', '14:00', '17:30']; // giờ nhắc mỗi ngày; �
 const RED_AFTER = 2; // tồn từ 2 ngày: 🟥, 1 ngày: 🟨 (khớp với App.html)
 const PIN_AFTER = 3; // tồn từ 3 ngày: mục "Phải làm trước" (khớp với App.html)
 const DOW_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-const APP_URL = ''; // link GitHub Pages của app, dùng cho nút "Mở app" trong tin nhắc
+const APP_URL = 'https://lamtran-dotcom.github.io/viec-hang-ngay/'; // link GitHub Pages của app, dùng cho nút "Mở app" trong tin nhắc
 
 /** Nhắn /start cho bot trước, rồi chạy hàm này để lưu chat id của bạn. */
 function linkTelegram() {

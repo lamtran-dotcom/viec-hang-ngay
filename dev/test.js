@@ -159,7 +159,7 @@ t('Telegram: sendReminder tự dời tồn, mục "Phải làm trước" lên đ
   assert.ok(text.includes('🟥 Tồn lâu &lt;b&gt;&amp;&lt;/b&gt; <i>(tồn 4 ngày)</i>'), text);
   assert.ok(text.indexOf('Tồn lâu') < text.indexOf('Còn lại'), text);
   assert.ok(text.includes('🟥 Quá hạn <i>(tồn 2 ngày)</i>'), text);
-  assert.ok(!text.includes('<a href'), text); // APP_URL rỗng thì không có link
+  assert.ok(text.includes('<a href="https://lamtran-dotcom.github.io/viec-hang-ngay/">👉 Mở app</a>'), text);
   assert.equal(call('getDay', TODAY).tasks.find(x => x.id === id(30)).date, TODAY); // đã tự dời
 });
 
