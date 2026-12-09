@@ -48,7 +48,7 @@
 
 ### Khi sửa code về sau
 
-- **Giao diện** (`docs/`): commit và push lên GitHub, vài phút sau Pages tự cập nhật. Nếu app trên điện thoại chưa đổi, đóng hẳn rồi mở lại.
+- **Giao diện** (`docs/`): tăng số `?v=` của `styles.css` và `app.js` trong `docs/index.html`, rồi commit và push lên GitHub. Khoảng 1 phút sau Pages cập nhật. GitHub Pages cho trình duyệt cache tới 10 phút, nên nếu app (Dock / màn hình chính) chưa đổi thì bấm Cmd + Shift + R, hoặc đóng hẳn rồi mở lại.
 - **`Code.gs`**: dán lại vào Apps Script, rồi **Triển khai › Quản lý tùy chọn triển khai** › bút chì › Phiên bản: **Phiên bản mới** › **Triển khai**. Link API giữ nguyên.
 - **Đổi khoá** (khi nghi bị lộ): chạy lại `createApiKey`, rồi nhập khoá mới trên từng máy.
 
