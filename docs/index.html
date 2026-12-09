@@ -28,8 +28,13 @@
         </div>
         <div class="cal-dow"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
         <div class="cal-grid" id="calGrid"></div>
-        <div class="cal-legend"><span><b class="dot-open"></b>Còn task</span><span><b class="dot-note"></b>Có ghi chú</span></div>
+        <div class="cal-legend"><span><b class="dot-open"></b>Còn task</span></div>
         <div class="cal-day" id="calDay"></div>
+        <div class="stats-box">
+          <h3>Thống kê</h3>
+          <div id="stats"></div>
+          <button class="link-btn" id="cfgBtn" type="button">⚙︎ Kết nối Google Sheet</button>
+        </div>
       </section>
 
       <!-- Cột 2: Chat task của ngày đang chọn -->
@@ -54,17 +59,6 @@
         </form>
       </section>
 
-      <!-- Cột 3: Ghi chú + thống kê -->
-      <section class="pane side-pane" aria-label="Ghi chú và thống kê">
-        <div class="side-head">
-          <h3 id="noteTitle">Ghi chú</h3>
-          <button class="note-status" id="noteStatus" type="button"></button>
-        </div>
-        <textarea class="note" id="note" placeholder="Ghi chú / plan cho ngày này… (tự lưu)"></textarea>
-        <h3>Thống kê</h3>
-        <div id="stats"></div>
-        <button class="link-btn" id="cfgBtn" type="button">⚙︎ Kết nối Google Sheet</button>
-      </section>
     </main>
 
     <nav class="tabbar" aria-label="Chuyển màn hình">

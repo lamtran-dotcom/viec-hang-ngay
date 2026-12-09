@@ -44,7 +44,7 @@
 3. **Thêm vào màn hình chính**:
    - iPhone (Safari): nút Chia sẻ › **Thêm vào MH chính**.
    - Android (Chrome): menu ⋮ › **Thêm vào màn hình chính** / **Cài đặt ứng dụng**.
-4. Muốn đổi link hoặc khoá: tab **Lịch** (PC: cột phải) › **⚙︎ Kết nối Google Sheet**.
+4. Muốn đổi link hoặc khoá: tab **Lịch** (PC: cột trái, dưới thống kê) › **⚙︎ Kết nối Google Sheet**.
 
 ### Khi sửa code về sau
 
@@ -161,13 +161,11 @@ Mở <http://localhost:5178>. Dữ liệu chỉ nằm trong RAM, khoá dev đư�
 - [ ] Vuốt trái/phải trên danh sách: đổi ngày. Bấm tiêu đề ngày: về hôm nay.
 - [ ] Bàn phím mobile mở: ô nhập nằm ngay trên bàn phím, tab bar tạm ẩn.
 
-### 2. Lịch + Ghi chú
+### 2. Lịch + Thống kê
 - [ ] Tab Lịch (mobile): lịch tháng, hôm nay có viền, ngày đang chọn tô màu.
-- [ ] Ngày có task open có chấm xanh (ngày đã qua: chấm vàng); ngày có ghi chú có chấm tím.
+- [ ] Ngày có task open có chấm xanh (ngày đã qua: chấm vàng).
 - [ ] `<` / `>` đổi tháng, chấm của tháng mới hiện sau khi tải.
-- [ ] Chọn 1 ngày: thấy task open + done của ngày đó, ô ghi chú, thống kê.
-- [ ] Gõ ghi chú: "Đang gõ…", ngừng 1 giây thì "Đang lưu…", rồi "Đã lưu". Sheet `Notes` có 1 dòng cho ngày đó; sửa tiếp thì vẫn 1 dòng (upsert).
-- [ ] Gõ ghi chú rồi chuyển ngày ngay (dưới 1 giây): ghi chú vẫn được lưu đúng ngày cũ.
+- [ ] Chọn 1 ngày: thấy task open + done của ngày đó và thống kê (đã xong / còn lại / bị dời của ngày và tuần) ngay dưới lịch.
 - [ ] Chọn ngày tương lai › "+ Thêm task": chuyển sang Chat ở đúng ngày đó, task thêm vào đúng ngày.
 
 ### 3. Task tồn
@@ -187,9 +185,8 @@ Mở <http://localhost:5178>. Dữ liệu chỉ nằm trong RAM, khoá dev đư�
 
 ### 4. Responsive + PC
 - [ ] Dưới 768px: 1 cột + tab bar [Chat | Lịch].
-- [ ] 768–1023px: 2 cột (lịch + ghi chú | chat).
-- [ ] Từ 1024px: 3 cột: Lịch | Task + ô nhập | Ghi chú + thống kê (đã xong / còn lại / bị dời của ngày và tuần).
-- [ ] Phím `/`, `←`, `→`, `t` hoạt động; không kích hoạt khi đang gõ trong ô nhập/ghi chú.
+- [ ] Từ 768px: 2 cột: Lịch + thống kê | Task + ô nhập.
+- [ ] Phím `/`, `←`, `→`, `t` hoạt động; không kích hoạt khi đang gõ trong ô nhập.
 - [ ] Chuột phải hiện menu nhỏ ngay tại con trỏ.
 - [ ] App luôn nền tối, kể cả khi điện thoại/máy tính để chế độ sáng.
 - [ ] Mọi nút trên mobile dễ bấm (vùng bấm ≥ 44px).

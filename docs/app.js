@@ -75,7 +75,6 @@
     tab: 'chat',
     tasks: new Map(),     // id -> task
     loaded: new Set(),    // ngày đã tải từ server
-    notes: {},
     stats: {},
     months: {},           // 'yyyy-MM' -> { 'yyyy-MM-dd': {open, done, note} }
     leaving: new Set(),   // task vừa tick, đang chạy hiệu ứng biến mất
@@ -146,7 +145,6 @@
     return api('getDay', date).then(r => {
       S.tasks.forEach((t, id) => { if (t.date === date && !busy(id)) S.tasks.delete(id); });
       r.tasks.forEach(mergeTask);
-      if (!N.dirty.has(date) && !(N.busy && N.date === date)) S.notes[date] = r.note;
       S.stats[date] = r.stats;
       S.loaded.add(date);
       S.loadError = false;
@@ -274,7 +272,6 @@
   /* ================= Điều hướng ================= */
   function go(d) {
     if (!validDate(d)) return;
-    flushNoteNow();
     S.cur = d;
     S.calMonth = monthOf(d);
     S.showDone = false;
@@ -292,7 +289,7 @@
   function onLoadError(e) { S.loadError = true; toast('Không tải được dữ liệu: ' + errMsg(e)); render(); }
 
   /* ================= Render ================= */
-  const app = $('#app'), list = $('#list'), input = $('#input'), noteEl = $('#note');
+  const app = $('#app'), list = $('#list'), input = $('#input');
   const byCreated = (a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1;
   function dayTasks(d) {
     const out = [];
@@ -337,7 +334,7 @@
     renderList();
     renderCal();
     renderCalDay();
-    renderSide();
+    renderStats();
     S.fresh.clear();
   }
 
@@ -390,9 +387,9 @@
   }
 
   function summary(d) {
-    if (S.loaded.has(d)) return { open: dayTasks(d).some(t => t.status === 'open'), note: !!(S.notes[d] || '').trim() };
+    if (S.loaded.has(d)) return { open: dayTasks(d).some(t => t.status === 'open') };
     const m = S.months[monthOf(d)], x = m && m[d];
-    return { open: !!(x && x.open), note: !!(x && x.note) };
+    return { open: !!(x && x.open) };
   }
   function renderCal() {
     const ym = S.calMonth, first = ym + '-01';
@@ -406,7 +403,7 @@
       const d = addDays(start, i), sm = summary(d);
       const cls = 'day' + (monthOf(d) !== ym ? ' out' : '') + (d === S.today ? ' today' : '') + (d === S.cur ? ' sel' : '') + (d < S.today ? ' late' : '');
       h += '<button class="' + cls + '" data-date="' + d + '" aria-label="' + label(d) + '"' + (d === S.cur ? ' aria-current="date"' : '') + '>' +
-        '<span>' + Number(d.slice(8)) + '</span><i class="dots">' + (sm.open ? '<b class="dot-open"></b>' : '') + (sm.note ? '<b class="dot-note"></b>' : '') + '</i></button>';
+        '<span>' + Number(d.slice(8)) + '</span><i class="dots">' + (sm.open ? '<b class="dot-open"></b>' : '') + '</i></button>';
     }
     $('#calGrid').innerHTML = h;
   }
@@ -423,20 +420,7 @@
     el.innerHTML = h;
   }
 
-  function renderSide() {
-    $('#noteTitle').textContent = 'Ghi chú · ' + label(S.cur);
-    if (S.loaded.has(S.cur)) {
-      const v = S.notes[S.cur] || '';
-      if (noteEl.dataset.date !== S.cur || (document.activeElement !== noteEl && !N.dirty.has(S.cur) && noteEl.value !== v)) {
-        noteEl.value = v;
-        noteEl.dataset.date = S.cur;
-      }
-      noteEl.disabled = false;
-    } else {
-      noteEl.value = '';
-      noteEl.dataset.date = '';
-      noteEl.disabled = true;
-    }
+  function renderStats() {
     const all = dayTasks(S.cur), st = S.stats[S.cur];
     const tile = (cls, n, txt) => '<div class="stat ' + cls + '"><b>' + (n == null ? '–' : n) + '</b><span>' + txt + '</span></div>';
     const row = (cap, s) => '<div class="stat-cap">' + cap + '</div><div class="stats-row">' +
@@ -451,43 +435,6 @@
       row(st ? 'Tuần ' + short(st.week.from) + ' – ' + short(st.week.to) : 'Tuần', st ? st.week : {});
   }
 
-  /* ================= Ghi chú: tự lưu sau 1 giây ngừng gõ, gửi tuần tự ================= */
-  const N = { dirty: new Set(), busy: false, date: null, timer: null };
-  function setNoteStatus(text, isErr) {
-    const b = $('#noteStatus');
-    b.textContent = text;
-    b.classList.toggle('err', !!isErr);
-  }
-  function flushNoteNow() { clearTimeout(N.timer); flushNote(); }
-  function flushNote() {
-    if (N.busy || !N.dirty.size) return;
-    const d = N.dirty.values().next().value;
-    N.dirty.delete(d);
-    N.busy = true;
-    N.date = d;
-    setNoteStatus('Đang lưu…');
-    api('saveNote', d, S.notes[d] || '').then(() => {
-      N.busy = false;
-      if (N.dirty.size) flushNote(); else setNoteStatus('Đã lưu');
-    }, e => {
-      N.busy = false;
-      if (!N.dirty.has(d)) N.dirty.add(d);
-      setNoteStatus('Chưa lưu · Thử lại', true);
-      toast('Chưa lưu được ghi chú: ' + errMsg(e));
-    });
-  }
-  noteEl.addEventListener('input', () => {
-    const d = noteEl.dataset.date;
-    if (!d) return;
-    S.notes[d] = noteEl.value;
-    N.dirty.add(d);
-    setNoteStatus('Đang gõ…');
-    clearTimeout(N.timer);
-    N.timer = setTimeout(flushNote, 1000);
-    renderCal();
-  });
-  noteEl.addEventListener('blur', flushNoteNow);
-  $('#noteStatus').addEventListener('click', flushNoteNow);
   $('#cfgBtn').addEventListener('click', () => openSetup());
 
   /* ================= Toast ================= */
@@ -687,12 +634,12 @@
 
   // Quay lại app (mở từ nền / qua nửa đêm) → cập nhật ngày và dữ liệu
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { flushNoteNow(); return; }
+    if (document.hidden) return;
     const t = todayStr(), wasToday = S.cur === S.today;
     S.today = t;
     carryOver().then(() => { if (wasToday && S.cur !== t) go(t); else refresh(); });
   });
-  window.addEventListener('online', () => { if (Q.failed.length) retryAll(); if (N.dirty.size) flushNoteNow(); });
+  window.addEventListener('online', () => { if (Q.failed.length) retryAll(); });
   window.addEventListener('resize', () => { if (document.activeElement === input) list.scrollTop = list.scrollHeight; });
 
   /* ================= Khởi động ================= */
