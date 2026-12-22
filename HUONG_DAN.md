@@ -54,7 +54,8 @@
 
 ### Lưu ý thực tế
 
-- **Độ trễ**: mỗi lần gọi server mất khoảng 0,5–2 giây; lần mở đầu tiên trong ngày có thể tới 5–10 giây. Giao diện dùng optimistic UI: task hiện ngay, chấm xoay nhỏ = đang lưu, chữ đỏ "chưa lưu · Thử lại" = lỗi. Khi có mạng lại, app tự thử lưu lại.
+- **Độ trễ**: mỗi lần gọi server mất khoảng 0,5–2 giây; lần mở đầu tiên trong ngày có thể tới 5–10 giây. Giao diện dùng optimistic UI: task hiện ngay, chấm xoay nhỏ = đang lưu, chữ đỏ "chưa lưu · Thử lại" = lỗi. Khi có mạng lại, app tự thử lưu lại. Thao tác chưa lưu được nhớ trên máy, nên đóng app hoặc tải lại trang không mất.
+- **Mở nhanh**: app nhớ danh sách hôm nay trên máy để hiện ngay, dòng "đang cập nhật…" nghĩa là đang lấy bản mới từ Sheet.
 - **Sửa tay trong Sheet**: được phép, nhưng giữ đúng định dạng `yyyy-MM-dd` cho cột ngày. Nếu Sheets lỡ đổi sang kiểu Date, server vẫn tự đọc lại đúng.
 - **Xoá**: "Xoá" trong menu xoá hẳn dòng trong Sheet (có Hoàn tác 5 giây). Muốn bỏ một task mà vẫn giữ lại trong Sheet thì sửa tay cột `status` thành `dropped`.
 - **Bảo mật**: ai có cả link API lẫn khoá thì đọc/ghi được task. Không chia sẻ khoá; nếu lộ thì chạy lại `createApiKey`.
@@ -66,11 +67,11 @@ Mỗi lần mở app (hoặc quay lại app từ nền), mọi task **chưa xong
 Trong danh sách hôm nay, task tồn được tô màu theo số ngày tính từ ngày gốc:
 
 - **Vàng**: tồn 1 ngày.
-- **Đỏ**: tồn từ 2 ngày trở lên. Đổi mốc này ở hằng `RED_AFTER` trong `App.html`.
+- **Đỏ**: tồn từ 2 ngày trở lên. Đổi mốc này ở hằng `RED_AFTER` trong `docs/app.js`.
 
 Header ghi "Còn n task · m task tồn".
 
-Task tồn **từ 3 ngày** trở lên được ghim riêng thành khối **"📌 Phải làm trước"** ở đầu màn Chat hôm nay. Bong bóng trong khối này căn trái, và task không lặp lại trong danh sách thường. Tick xong thì task rời khối ghim. Đổi mốc này ở hằng `PIN_AFTER` trong `App.html`. Task bạn tự dời sang ngày sau, khi tới ngày đó mà chưa xong, cũng được tính là tồn.
+Task tồn **từ 3 ngày** trở lên được ghim riêng thành khối **"📌 Phải làm trước"** ở đầu màn Chat hôm nay. Bong bóng trong khối này căn trái, và task không lặp lại trong danh sách thường. Tick xong thì task rời khối ghim. Đổi mốc này ở hằng `PIN_AFTER` trong `docs/app.js`. Task bạn tự dời sang ngày sau, khi tới ngày đó mà chưa xong, cũng được tính là tồn.
 
 ## Nhắc qua Telegram
 
@@ -106,7 +107,7 @@ Còn lại
 
 - **Đổi giờ nhắc**: sửa `REMIND_TIMES` trong `Code.gs`, ví dụ `['08:30', '12:00', '16:00', '21:00']`, lưu file rồi chạy lại `setupReminders`.
 - **Tắt nhắc**: chạy `stopReminders`.
-- **Đổi mốc vàng/đỏ/ghim**: `RED_AFTER` và `PIN_AFTER` nằm ở cả `Code.gs` (tin nhắn) và `App.html` (giao diện). Sửa cả hai chỗ cho khớp.
+- **Đổi mốc vàng/đỏ/ghim**: `RED_AFTER` và `PIN_AFTER` nằm ở cả `Code.gs` (tin nhắn) và `docs/app.js` (giao diện). Sửa cả hai chỗ cho khớp.
 - Trigger luôn chạy code mới nhất đã lưu, không cần deploy lại để nhắc nhận thay đổi. Link "Mở app" chỉ có khi đã điền `APP_URL` trong `Code.gs`.
 
 ## Cú pháp nhanh
@@ -153,7 +154,7 @@ Mở <http://localhost:5178>. Dữ liệu chỉ nằm trong RAM, khoá dev đư�
 - [ ] Tick checkbox: gạch ngang, mờ dần rồi ẩn. Sheet có `status` = done và `done_at`. Toast "Hoàn tác" 5 giây; bấm Hoàn tác thì task quay lại và Sheet về open.
 - [ ] Tick rồi Hoàn tác thật nhanh: Sheet cuối cùng vẫn là open.
 - [ ] Nút "Đã xong hôm nay (n)": mở/đóng danh sách đã xong. Bấm checkbox của task đã xong thì mở lại.
-- [ ] Nhấn giữ (mobile) / chuột phải (PC): menu Sửa, Dời ngày, Xoá.
+- [ ] Bấm `⋯`, nhấn giữ (mobile) hoặc chuột phải (PC): menu Sửa, Sao chép, Dời sang mai, Dời ngày, Xoá.
   - [ ] Sửa: đổi nội dung, Sheet cập nhật.
   - [ ] Dời ngày: chọn "Ngày mai". Task biến mất khỏi hôm nay; sang ngày mai thấy badge "dời từ dd/mm"; Sheet `carried_count` +1, `origin_date` giữ nguyên.
   - [ ] Xoá: dòng mất khỏi Sheet; Hoàn tác thì dòng quay lại.

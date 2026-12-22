@@ -93,22 +93,32 @@
   // Link API + khoá bí mật lưu riêng trên từng máy (localStorage), KHÔNG nằm trong code công khai.
   const CFG_STORE = 'viec-hang-ngay:config';
   let CFG = null;
-  try { CFG = JSON.parse(localStorage.getItem(CFG_STORE) || 'null'); } catch (e) { CFG = null; }
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  CFG = lsGet(CFG_STORE);
   function api(fn) {
     const args = Array.prototype.slice.call(arguments, 1);
     if (!CFG) return Promise.reject(new Error('Chưa kết nối Google Sheet'));
     // text/plain để trình duyệt không gửi preflight CORS (Apps Script không trả lời OPTIONS)
-    return fetch(CFG.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: CFG.key, fn: fn, args: args }) })
-      .then(r => { if (!r.ok) throw new Error('Lỗi máy chủ (HTTP ' + r.status + ')'); return r.json(); },
+    return fetch(CFG.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: CFG.key, fn: fn, args: args }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined }) // 1 yêu cầu treo sẽ chặn cả hàng đợi lưu
+      .then(r => {
+        if (!r.ok) throw new Error('Lỗi máy chủ (HTTP ' + r.status + ')');
+        return r.json().catch(() => { throw new Error('Google trả lời không hợp lệ, thử lại sau'); });
+      },
         () => { throw new Error('Không kết nối được (mất mạng?)'); })
       .then(r => {
         if (r.ok) return r.result;
         if (r.auth) openSetup(r.error);
-        throw new Error(r.error);
+        const e = new Error(r.error);
+        e.gone = /^Không tìm thấy task/.test(r.error);
+        throw e;
       });
   }
 
   function openSetup(msg) {
+    const box = $('#setupErr');
+    if (box) { box.textContent = msg || ''; return; } // đang mở sẵn: giữ nguyên chữ người dùng đang nhập
     S.locked = !CFG; // chưa có cấu hình thì không cho đóng
     openSheet('<div class="sheet-title">Kết nối Google Sheet</div>' +
       '<p class="setup-err" id="setupErr">' + esc(msg || '') + '</p>' +
@@ -130,6 +140,11 @@
         S.locked = false;
         closeSheet();
         toast('Đã kết nối');
+        if (!prev || prev.url !== url) { // sang Sheet khác: bỏ dữ liệu cũ đang hiện
+          S.tasks.clear(); S.loaded.clear(); S.stats = {}; S.months = {};
+          localStorage.removeItem(CACHE_STORE);
+        }
+        retryAll();
         boot();
       }, e => {
         CFG = prev;
@@ -163,25 +178,46 @@
   }
 
   /* Hàng đợi ghi: chạy tuần tự để tick rồi hoàn tác nhanh không bị đảo thứ tự trên server. */
-  function enqueue(ids, fn, args) { queueOp({ ids: ids, fn: fn, args: args }); }
+  // Thao tác chưa lưu được ghi vào localStorage để đóng app / tải lại trang không bị mất. Gửi lại nhiều lần vẫn an toàn (server xử lý theo id).
+  const OPS_STORE = 'viec-hang-ngay:pending';
+  const readOps = () => lsGet(OPS_STORE) || [];
+  function keepOp(op) {
+    const ops = readOps();
+    if (!ops.some(o => o.k === op.k)) op.saved = lsSet(OPS_STORE, ops.concat({ k: op.k, ids: op.ids, fn: op.fn, args: op.args }));
+  }
+  function dropOp(op) { lsSet(OPS_STORE, readOps().filter(o => o.k !== op.k)); }
+
+  function enqueue(ids, fn, args) { queueOp({ k: uuid(), ids: ids, fn: fn, args: args }); }
   function queueOp(op) {
+    keepOp(op);
     op.ids.forEach(id => P.set(id, (P.get(id) || 0) + 1));
     const dec = id => { const n = (P.get(id) || 1) - 1; if (n > 0) P.set(id, n); else P.delete(id); };
-    Q.chain = Q.chain.then(() => api.apply(null, [op.fn].concat(op.args)).then(r => {
+    const fail = () => { op.ids.forEach(id => { dec(id); E.add(id); }); Q.failed.push(op); };
+    // Task còn thao tác trước đó bị lỗi thì xếp sau, không gửi vượt lên (vd. tick xong khi task chưa được thêm vào Sheet)
+    Q.chain = Q.chain.then(() => op.ids.some(id => E.has(id)) ? fail() : api.apply(null, [op.fn].concat(op.args)).then(r => {
+      dropOp(op);
       op.ids.forEach(dec);
       if (r && r.tasks) r.tasks.forEach(t => { if (S.tasks.has(t.id)) mergeTask(t); });
       scheduleRefresh();
     }, err => {
-      op.ids.forEach(id => { dec(id); E.add(id); });
-      Q.failed.push(op);
+      if (err.gone) { // gửi lại cũng vô ích: bỏ, nếu không sẽ kẹt "chưa lưu" mãi
+        dropOp(op);
+        op.ids.forEach(id => { dec(id); S.tasks.delete(id); });
+        toast('Task này đã bị xoá ở máy khác');
+        scheduleRefresh();
+        return;
+      }
+      fail();
       toast('Chưa lưu được: ' + errMsg(err));
     }).then(render));
     render();
   }
   function retryAll() {
-    const ops = Q.failed.splice(0);
+    if (!Q.failed.length) return;
+    if (pendingCount()) { Q.chain.then(retryAll); return; } // chờ hàng đợi rỗng để giữ đúng thứ tự
+    const ops = Q.failed.splice(0), stored = new Set(readOps().map(o => o.k));
     ops.forEach(op => op.ids.forEach(id => E.delete(id)));
-    ops.forEach(queueOp);
+    ops.filter(op => !op.saved || stored.has(op.k)).forEach(queueOp); // bỏ thao tác mà tab khác đã lưu hộ
     render();
   }
 
@@ -189,7 +225,7 @@
   function scheduleRefresh() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 1500); }
   function refresh() {
     clearTimeout(refreshTimer);
-    if (pendingCount() || Q.failed.length) { if (pendingCount()) scheduleRefresh(); return; }
+    if (pendingCount()) { scheduleRefresh(); return; }
     Promise.all([loadDay(S.cur, true), loadMonth(S.calMonth, true)]).then(render, () => {});
   }
 
@@ -199,10 +235,13 @@
     if (!lines.length) return;
     S.today = todayStr();
     const base = S.cur, stamp = nowStamp();
+    let cut = false;
     const items = lines.map(line => {
       const p = parseLine(line, S.today);
+      if (p.content.length > 2000) cut = true;
       return { id: uuid(), content: p.content.slice(0, 2000), date: p.date || base };
     });
+    if (cut) toast('Task quá dài, chỉ giữ 2000 ký tự đầu');
     items.forEach(it => {
       S.tasks.set(it.id, { id: it.id, content: it.content, date: it.date, status: 'open', origin_date: it.date, carried_count: 0, created_at: stamp, done_at: '' });
       S.fresh.add(it.id);
@@ -276,6 +315,7 @@
     S.calMonth = monthOf(d);
     S.showDone = false;
     S.toBottom = true;
+    S.loadError = false;
     render();
     Promise.all([loadDay(d), loadMonth(S.calMonth)]).then(render, onLoadError);
   }
@@ -307,6 +347,11 @@
     return Math.round((toD(S.today) - toD(t.origin_date)) / 864e5);
   }
   const isPinned = t => lateDays(t) >= PIN_AFTER;
+  // Đường link trong task bấm được
+  function linkify(s) {
+    return s.split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]])/).map((x, i) =>
+      i % 2 ? '<a href="' + esc(x) + '" target="_blank" rel="noopener noreferrer">' + esc(x) + '</a>' : esc(x)).join('');
+  }
   function bubble(t) {
     const done = t.status === 'done', late = lateDays(t);
     const cls = 'bubble' + (done ? ' is-done' : '') + (S.leaving.has(t.id) ? ' leaving' : '') + (S.fresh.has(t.id) ? ' fresh' : '') +
@@ -320,8 +365,9 @@
     const time = ((done && t.done_at) || t.created_at || '').slice(11, 16);
     return '<div class="' + cls + '" data-id="' + esc(t.id) + '">' +
       '<button class="check" data-act="toggle" aria-label="' + (done ? 'Bỏ hoàn thành' : 'Hoàn thành') + '"><span></span></button>' +
-      '<div class="body"><div class="text">' + esc(t.content) + '</div>' +
-      '<div class="meta">' + badge + '<span>' + (done ? 'xong ' : '') + time + '</span>' + state + '</div></div></div>';
+      '<div class="body"><div class="text">' + linkify(t.content) + '</div>' +
+      '<div class="meta">' + badge + '<span>' + (done ? 'xong ' : '') + time + '</span>' + state + '</div></div>' +
+      '<button class="more" data-act="menu" aria-label="Sửa, dời ngày, xoá">⋯</button></div>';
   }
 
   function render() {
@@ -336,6 +382,23 @@
     renderCalDay();
     renderStats();
     S.fresh.clear();
+    saveCache();
+  }
+
+  // Nhớ dữ liệu hôm nay để lần mở sau hiện ngay, không phải chờ Google (0,5–10 giây)
+  const CACHE_STORE = 'viec-hang-ngay:cache';
+  function saveCache() {
+    if (!CFG || !S.loaded.has(S.today)) return;
+    const ym = monthOf(S.today);
+    lsSet(CACHE_STORE, { today: S.today, tasks: dayTasks(S.today), stats: S.stats[S.today], month: S.months[ym] });
+  }
+  function readCache() {
+    const c = lsGet(CACHE_STORE);
+    if (!c || c.today !== S.today || S.loaded.has(S.today)) return;
+    c.tasks.forEach(mergeTask);
+    S.loaded.add(S.today);
+    if (c.stats) S.stats[S.today] = c.stats;
+    if (c.month) S.months[monthOf(S.today)] = c.month;
   }
 
   function renderHeader() {
@@ -344,6 +407,7 @@
     $('#dayLabel').textContent = label(S.cur);
     $('#daySub').textContent = !S.loaded.has(S.cur) ? 'Đang tải…'
       : open ? 'Còn ' + open + ' task' + (late ? ' · ' + late + ' task tồn' : '') : 'Không còn task nào';
+    if (S.syncing && S.loaded.has(S.cur)) $('#daySub').textContent += ' · đang cập nhật…';
   }
 
   function renderSync() {
@@ -440,6 +504,7 @@
   /* ================= Toast ================= */
   function toast(msg, action, ms) {
     const box = $('#toasts');
+    if (!action) Array.from(box.children).forEach(x => { if (x.textContent === msg) x.remove(); }); // không chồng thông báo trùng
     while (box.children.length >= 3) box.firstChild.remove();
     const el = document.createElement('div');
     el.className = 'toast';
@@ -461,6 +526,7 @@
     sheetWrap.classList.toggle('pop', !!pt);
     sheet.classList.toggle('pop', !!pt);
     sheet.style.left = sheet.style.top = '';
+    sheet.focus();
     if (pt) {
       const r = sheet.getBoundingClientRect();
       sheet.style.left = Math.max(8, Math.min(pt.x, innerWidth - r.width - 8)) + 'px';
@@ -488,12 +554,16 @@
     const title = t.content.length > 80 ? t.content.slice(0, 80) + '…' : t.content;
     openSheet('<div class="sheet-title">' + esc(title) + '</div>' +
       '<button class="sheet-btn" data-a="edit">Sửa</button>' +
-      '<button class="sheet-btn" data-a="move">Dời ngày</button>' +
+      '<button class="sheet-btn" data-a="copy">Sao chép</button>' +
+      (t.status === 'open' && t.date !== addDays(S.today, 1) ? '<button class="sheet-btn" data-a="tomorrow">Dời sang mai</button>' : '') +
+      '<button class="sheet-btn" data-a="move">Dời ngày…</button>' +
       (t.status === 'done' ? '<button class="sheet-btn" data-a="reopen">Đánh dấu chưa xong</button>' : '') +
       '<button class="sheet-btn danger" data-a="del">Xoá</button>' +
       (pt ? '' : '<button class="sheet-btn" data-a="close">Huỷ</button>'), pt, a => {
       closeSheet();
       if (a === 'edit') editTask(id);
+      else if (a === 'copy') navigator.clipboard.writeText(t.content).then(() => toast('Đã sao chép'), () => toast('Không sao chép được'));
+      else if (a === 'tomorrow') moveTasks([id], addDays(S.today, 1));
       else if (a === 'move') pickDate([id]);
       else if (a === 'reopen') setStatus(id, 'open', false);
       else if (a === 'del') removeTask(id);
@@ -535,11 +605,12 @@
   /* ================= Sự kiện ================= */
   let pressAt = 0;
   function onTaskAreaClick(e) {
-    if (Date.now() - pressAt < 700) return; // vừa nhấn giữ
+    if (Date.now() - pressAt < 700) { e.preventDefault(); return; } // vừa nhấn giữ
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act, row = b.closest('[data-id]'), id = row && row.dataset.id;
     if (act === 'toggle') toggle(id);
+    else if (act === 'menu') { const r = b.getBoundingClientRect(); openMenu(id, finePointer.matches ? { x: r.left, y: r.bottom } : null); }
     else if (act === 'retry') retryAll();
     else if (act === 'showdone') { S.showDone = !S.showDone; S.toBottom = false; render(); }
     else if (act === 'reload') boot();
@@ -633,13 +704,19 @@
   });
 
   // Quay lại app (mở từ nền / qua nửa đêm) → cập nhật ngày và dữ liệu
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
-    const t = todayStr(), wasToday = S.cur === S.today;
-    S.today = t;
-    carryOver().then(() => { if (wasToday && S.cur !== t) go(t); else refresh(); });
-  });
-  window.addEventListener('online', () => { if (Q.failed.length) retryAll(); });
+  let resumedAt = Date.now();
+  function resume() {
+    resumedAt = Date.now();
+    if (!CFG) return;
+    const old = S.today, t = S.today = todayStr();
+    retryAll();
+    Q.chain.then(carryOver).then(() => { if (old !== t && S.cur === old) go(t); refresh(); });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+  // App mở suốt trên PC không có visibilitychange: cập nhật khi bấm lại vào cửa sổ và khi qua nửa đêm
+  window.addEventListener('focus', () => { if (Date.now() - resumedAt > 60000) resume(); });
+  setInterval(() => { if (!document.hidden && todayStr() !== S.today) resume(); }, 60000);
+  window.addEventListener('online', retryAll);
   window.addEventListener('resize', () => { if (document.activeElement === input) list.scrollTop = list.scrollHeight; });
 
   /* ================= Khởi động ================= */
@@ -647,12 +724,19 @@
     S.today = todayStr();
     if (!S.cur) { S.cur = S.today; S.calMonth = monthOf(S.cur); }
     S.loadError = false;
+    if (!CFG) { render(); openSetup(); return; }
+    readCache();
+    S.syncing = true;
+    if (!S.restored) { // gửi nốt các thao tác chưa lưu của lần mở trước
+      S.restored = true;
+      readOps().forEach(op => { op.saved = true; queueOp(op); });
+    }
     render();
-    if (!CFG) { openSetup(); return; }
-    carryOver().then(() => Promise.all([loadDay(S.cur), loadMonth(S.calMonth)])).then(() => {
+    Q.chain.then(carryOver).then(() => Promise.all([loadDay(S.cur, true), loadMonth(S.calMonth, true)])).then(() => {
+      S.syncing = false;
       S.toBottom = true;
       render();
-    }, onLoadError);
+    }, e => { S.syncing = false; onLoadError(e); });
   }
   boot();
 })();
